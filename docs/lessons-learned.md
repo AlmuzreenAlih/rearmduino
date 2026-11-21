@@ -10,6 +10,7 @@ summaries. Meant as raw material for a future Claude skill.
 | Problem | Cause | Rule |
 |---|---|---|
 | C++ strings broke (`C2001 newline in constant`, many follow-on syntax errors); text searches said "MISSING" | Git Bash heredocs passed to Python collapse `\\n` / `\"`, even with a quoted `'EOF'` | Use the Edit tool for any string containing `\n`, `\"` or backslash paths. Use Python scripts saved to a file, not heredocs, for bulk edits |
+| Go to Definition code came out with real line breaks inside `QLatin1Char('\n')` | Happened again with a Python patch script written through a Bash heredoc (the `\\n` became a newline) | Same rule: C++ with `\n` goes in with the Edit tool; grep the result for split character literals |
 | Files rewritten with CRLF | Python text mode on Windows writes CRLF; the repo uses LF (`core.autocrlf=true`) | Read/write in binary (`'rb'`/`'wb'`) and keep `\n` |
 | `git apply` failed | PowerShell `git diff > file` writes UTF-16 | Make patches from Bash |
 | `cmake` not found | vcvars called inline in a one-off command | Use a `.cmd` build script that calls vcvars, then cmake |
@@ -108,6 +109,18 @@ summaries. Meant as raw material for a future Claude skill.
   (plus 2a03, 1a86, 0403:6001); `udevadm control --reload-rules && udevadm trigger --subsystem-match=usb`;
   check with `udevadm test`. Needs sudo: ask first.
 - Startup benchmark: measure time to window visible with xdotool, comparing builds in git worktrees.
+- Offline installer (`linux/make-installer.sh`): ship the built app plus the Qt runtime `.deb` files
+  rather than building on the new Pi (same OS and CPU; no compiler or `-dev` packages needed).
+- `set -o pipefail` + `cmd | grep -q`: grep quits at the first match, the writer gets SIGPIPE, and the
+  pipeline randomly reads as failed. It silently dropped `libc6` from the bundle. Use
+  `grep ... >/dev/null`, or `grep -q ... <<<"$(cmd)"`.
+- 64-bit Pi OS has armhf as a foreign architecture: `apt-cache depends --recurse` lists both `libc6`
+  and `libc6:armhf`, and `apt-get download` given both fetches only one. Download the `:armhf` names
+  in a separate call.
+- Check a `.deb` bundle without a fresh Pi: apt simulation (`apt-get -s install`) with
+  `Dir::State::status` pointed at an empty file and the bundle as the only source.
+- Test an installer without touching the real home: `HOME=/tmp/x` plus
+  `unshare -n --map-user=$(id -u) --map-group=$(id -g)` (no network), and a `NO_SUDO=1` switch.
 
 ## 9. Working with this user
 
