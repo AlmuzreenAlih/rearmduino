@@ -854,15 +854,16 @@ void MainWindow::onProcessFinished(int exitCode, QProcess::ExitStatus status)
 {
     onProcessOutput();
     flushPartialLine();
-    if (status == QProcess::CrashExit)
+    if (status == QProcess::CrashExit) {
         appendLog(tr("arduino-cli crashed."), Theme::LogKind::Error);
-    else if (exitCode == 0)
+    } else if (exitCode == 0) {
         appendLog(tr("%1 finished: OK.").arg(m_taskName), Theme::LogKind::Success);
-    // A finished Verify is a full compile: remember how long it took for the next progress bar.
-    if (status == QProcess::NormalExit && exitCode == 0 && !m_taskIsUpload)
-        m_compileMs.insert(m_progressKey, m_taskClock.elapsed());
-    else
+        // A finished Verify is a full compile: remember how long it took for the next progress bar.
+        if (!m_taskIsUpload)
+            m_compileMs.insert(m_progressKey, m_taskClock.elapsed());
+    } else {
         appendLog(tr("%1 failed (exit code %2).").arg(m_taskName).arg(exitCode), Theme::LogKind::Error);
+    }
     setBusy(false);
     reopenSerialAfterUpload();
 }
