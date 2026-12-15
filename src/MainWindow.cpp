@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "EditorOps.h"
 #include "FindBar.h"
 #include "ArduinoLexer.h"
 #include "BoardComboBox.h"
@@ -29,6 +30,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFileSystemWatcher>
+#include <QMessageBox>
 #include <QFontDatabase>
 #include <QHash>
 #include <QJsonArray>
@@ -119,7 +122,7 @@ MainWindow::MainWindow(const QString &sketchPath, QWidget *parent)
     applyShortcuts();   // defaults + Advanced Settings overrides
     m_topSplitter = new QSplitter(Qt::Horizontal);
     m_topSplitter->setChildrenCollapsible(false);
-    // The editor tabs sit in a plain container so the Find bar can be added under them later.
+    // The editor tabs sit in a plain container; the Find box floats over it (top right).
     auto *editorArea = new QWidget;
     m_editorAreaLayout = new QVBoxLayout(editorArea);
     m_editorAreaLayout->setContentsMargins(0, 0, 0, 0);
@@ -465,6 +468,7 @@ void MainWindow::setupEditor(QsciScintilla *editor)
     editor->setCaretLineVisible(true);
     editor->SendScintilla(QsciScintilla::SCI_SETCARETLINEVISIBLEALWAYS, 1);   // also when unfocused
     editor->setCaretWidth(2);
+    EditorOps::enableMultiCursor(editor);   // Ctrl+D
 
     // Scintilla reserves a fixed 2000 px scroll width by default, so the
     // horizontal scrollbar always shows. Start small and grow with the longest
@@ -578,6 +582,7 @@ void MainWindow::resolveSketch(const QString &path)
     }
     m_tabs->setCurrentIndex(0);
     m_editor = editors().value(0);
+    watchSketchFiles();
     if (m_manual)
         m_manual->setSketchDir(m_sketchDir);   // buttons belong to the sketch
     if (m_guide)
@@ -606,7 +611,88 @@ bool MainWindow::saveSketch()
         if (!m_sketchIsTemp)
             editor->setModified(false);
     }
+    watchSketchFiles();   // Save As may have moved the files
     return ok;
+}
+
+// Watches the open tabs' files and the sketch folder. The folder too, because many programs
+// save by writing a new file and renaming it over the old one, which drops the file's watch.
+void MainWindow::watchSketchFiles()
+{
+    if (!m_fileWatcher) {
+        m_fileWatcher = new QFileSystemWatcher(this);
+        m_reloadTimer = new QTimer(this);
+        m_reloadTimer->setSingleShot(true);
+        m_reloadTimer->setInterval(300);   // one check after a burst of writes
+        connect(m_reloadTimer, &QTimer::timeout, this, &MainWindow::checkExternalChanges);
+        connect(m_fileWatcher, &QFileSystemWatcher::fileChanged, m_reloadTimer, qOverload<>(&QTimer::start));
+        connect(m_fileWatcher, &QFileSystemWatcher::directoryChanged, m_reloadTimer, qOverload<>(&QTimer::start));
+    }
+    QStringList wanted;
+    if (QFileInfo(m_sketchDir).isDir())
+        wanted << m_sketchDir;
+    for (QsciScintilla *editor : editors()) {
+        const QString path = editor->property("filePath").toString();
+        if (QFileInfo::exists(path))
+            wanted << path;
+    }
+    const QStringList watched = m_fileWatcher->files() + m_fileWatcher->directories();
+    QStringList stale;
+    for (const QString &path : watched) {
+        if (!wanted.contains(path))
+            stale << path;
+    }
+    if (!stale.isEmpty())
+        m_fileWatcher->removePaths(stale);
+    QStringList missing;
+    for (const QString &path : wanted) {
+        if (!watched.contains(path))
+            missing << path;
+    }
+    if (!missing.isEmpty())
+        m_fileWatcher->addPaths(missing);
+}
+
+// A tab whose file now differs from the editor: reloaded if it has no unsaved changes (VS Code
+// does the same), otherwise the user chooses. Our own saves match the editor, so they do nothing.
+void MainWindow::checkExternalChanges()
+{
+    if (m_askingReload)
+        return;   // the question below is open; a later change starts the timer again
+    for (QsciScintilla *editor : editors()) {
+        const QString path = editor->property("filePath").toString();
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly))
+            continue;   // deleted or being written: keep the editor's text
+        const QString onDisk = QString::fromUtf8(file.readAll());
+        if (onDisk == editor->text())
+            continue;
+        const QString name = QFileInfo(path).fileName();
+        if (editor->isModified()) {
+            // Ask only once for the same disk contents.
+            const uint diskHash = qHash(onDisk);
+            const QVariant kept = editor->property("keptOverDisk");
+            if (kept.isValid() && kept.toUInt() == diskHash)
+                continue;
+            m_askingReload = true;
+            const auto choice = QMessageBox::question(
+                this, tr("File changed on disk"),
+                tr("%1 was changed by another program, and it also has unsaved changes here.\n\n"
+                   "Reload it from disk? Your unsaved changes are replaced (Undo brings them back).")
+                    .arg(name),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+            m_askingReload = false;
+            if (choice != QMessageBox::Yes) {
+                editor->setProperty("keptOverDisk", diskHash);
+                continue;
+            }
+        }
+        EditorOps::replaceAllText(editor, onDisk);
+        editor->setModified(false);
+        editor->setProperty("keptOverDisk", QVariant());
+        appendLog(tr("Reloaded %1 (changed on disk)").arg(name));
+    }
+    watchSketchFiles();   // re-add files that were replaced by a rename
 }
 
 // Advanced Settings path if set and executable, otherwise PATH.

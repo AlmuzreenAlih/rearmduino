@@ -49,6 +49,8 @@ add_executable(myide WIN32
     src/ArduinoLexer.h
     src/BoardComboBox.cpp
     src/BoardComboBox.h
+    src/EditorOps.cpp
+    src/EditorOps.h
     src/FindBar.cpp
     src/FindBar.h
     src/SymbolFinder.cpp

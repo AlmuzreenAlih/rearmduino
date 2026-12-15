@@ -469,6 +469,10 @@ void applyToEditor(QsciScintilla *editor, QsciLexerCPP *lexer, Mode mode, const 
     editor->setCaretLineVisible(true);
     editor->setCaretLineBackgroundColor(c.currentLine);
     editor->setSelectionBackgroundColor(c.selection);
+    // Extra selections and carets (Ctrl+D) look like the main ones.
+    editor->SendScintilla(QsciScintillaBase::SCI_SETADDITIONALSELALPHA, 256);   // SC_ALPHA_NOALPHA
+    editor->SendScintilla(QsciScintillaBase::SCI_SETADDITIONALSELBACK, c.selection);
+    editor->SendScintilla(QsciScintillaBase::SCI_SETADDITIONALCARETFORE, c.text);
     editor->resetSelectionForegroundColor();   // keep syntax colors inside the selection
     editor->setMatchedBraceBackgroundColor(c.hover);
     editor->setMatchedBraceForegroundColor(c.braceMatch);

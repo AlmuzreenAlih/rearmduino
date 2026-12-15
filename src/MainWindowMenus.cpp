@@ -12,6 +12,7 @@
 #include "SerialMonitor.h"
 #include "PortComboBox.h"
 #include "SettingsDialogs.h"
+#include "EditorOps.h"
 #include "FindBar.h"
 #include "SymbolFinder.h"
 #ifdef MYIDE_ACTIVATION
@@ -147,6 +148,8 @@ void MainWindow::setupMenus()
     registerAction(edit->addAction(tr("&Paste"), this, [this] { editCommand(Paste); }), "edit.paste", key(Qt::CTRL | Qt::Key_V));
     registerAction(edit->addAction(tr("Select &All"), this, [this] { editCommand(SelectAll); }), "edit.selectAll",
                    key(Qt::CTRL | Qt::Key_A));
+    registerAction(edit->addAction(tr("Add Next &Occurrence"), this, &MainWindow::addNextOccurrence),
+                   "edit.addNextOccurrence", key(Qt::CTRL | Qt::Key_D));
     edit->addSeparator();
     registerAction(edit->addAction(tr("Comment/Uncomment"), this, &MainWindow::toggleComment), "edit.toggleComment",
                    key(Qt::CTRL | Qt::Key_Slash));
@@ -482,10 +485,18 @@ void MainWindow::editCommand(int op)
     case Undo: m_editor->undo(); break;
     case Redo: m_editor->redo(); break;
     case Cut: m_editor->cut(); break;
-    case Copy: m_editor->copy(); break;
-    case Paste: m_editor->paste(); break;
+    case Copy: EditorOps::copy(m_editor); break;     // nothing selected: the whole line
+    case Paste: EditorOps::paste(m_editor); break;   // a line copy goes above the caret's line
     case SelectAll: m_editor->selectAll(); break;
     }
+}
+
+// Ctrl+D (VS Code): select the word, then add its next occurrences as extra selections.
+void MainWindow::addNextOccurrence()
+{
+    QWidget *focused = QApplication::focusWidget();
+    if (m_editor && (focused == m_editor || m_editor->isAncestorOf(focused)))
+        EditorOps::addNextOccurrence(m_editor);
 }
 
 // "// " at the lines' common indentation; removed again if every non-blank line has it.
@@ -544,13 +555,14 @@ void MainWindow::replace()
     showFindBar(true);
 }
 
-// The bar is created on first use (startup rule) and added under the editor tabs.
+// The box is created on first use (startup rule) and floats at the top right of the editor
+// area, under the tabs.
 void MainWindow::showFindBar(bool withReplace)
 {
     if (!m_findBar) {
-        m_findBar = new FindBar;
+        m_findBar = new FindBar(m_tabs->parentWidget());
         m_findBar->setTheme(m_theme);
-        m_editorAreaLayout->addWidget(m_findBar);
+        m_findBar->setAnchor(m_tabs->tabBar());
     }
     m_findBar->setEditor(m_editor);
     m_findBar->open(withReplace);

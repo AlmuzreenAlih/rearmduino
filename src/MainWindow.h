@@ -28,6 +28,7 @@ class QTextDecoder;
 class QToolBar;
 class QVBoxLayout;
 class FindBar;
+class QFileSystemWatcher;
 class QsciScintilla;
 class ArduinoLexer;
 class PortComboBox;
@@ -74,6 +75,8 @@ private:
     void updateTabTitle(QsciScintilla *editor);
     void updateMarginWidth(QsciScintilla *editor);
     void themeEditorScrollBars(QsciScintilla *editor, const QString &qss);
+    void watchSketchFiles();
+    void checkExternalChanges();
     void setupToolbar();
     QWidget *createOutputPane();
     void showBottomTab(int index);   // 0 Output, 1 Manual Control (hidden), 2 Serial Command Guide
@@ -95,6 +98,7 @@ private:
     void replace();
     void showFindBar(bool withReplace);
     void findNext(bool forward);
+    void addNextOccurrence();
     void goToLine();
     void goToDefinition();
     void showSketchFolder();
@@ -222,7 +226,12 @@ private:
     bool m_verbose = false;
     QString m_warnings = QStringLiteral("default");
 
-    // Find / Replace bar under the editor tabs, created on first use.
+    // Sketch files changed by another program (an AI agent, another editor) are reloaded.
+    QFileSystemWatcher *m_fileWatcher = nullptr;
+    QTimer *m_reloadTimer = nullptr;
+    bool m_askingReload = false;
+
+    // Find / Replace box over the editor (top right), created on first use.
     FindBar *m_findBar = nullptr;
     QVBoxLayout *m_editorAreaLayout = nullptr;
 

@@ -147,9 +147,18 @@ QScintilla ships no CMake config file. Find it with `find_path` / `find_library`
 - Every time the user sends something, add a line to the Output/logs pane: `Sent: <text>`
   (the text as typed, without the added line ending).
 - Create the Serial Monitor widget lazily on first open, not at startup.
-- Find / Replace (Ctrl+F / Ctrl+H, F3 / Shift+F3): a bar under the editor tabs (`src/FindBar.*`),
-  created on first use. It searches the editor text itself (not QScintilla's `findFirst`): Next,
-  Previous, wrap-around, "3 of 12" count, match case, whole word, Replace, Replace All (one undo).
+- Find / Replace (Ctrl+F / Ctrl+H, F3 / Shift+F3): a small box floating at the top right of the
+  editor, under the tabs, like VS Code (`src/FindBar.*`); a quarter of the window's width, symbol
+  buttons (Aa, [ab], up/down arrows, close) and Replace / Replace All text buttons, created on first use. It searches the editor text itself
+  (not QScintilla's `findFirst`): Next, Previous, wrap-around, "3 of 12" count, match case, whole word, Replace, Replace All (one undo).
+- VS Code editing (`src/EditorOps.*`): Ctrl+D selects the word, then adds its next occurrence
+  as another selection (multi-cursor typing; Esc returns to one cursor). Ctrl+C with nothing
+  selected copies the whole line; pasting that with nothing selected inserts it above the caret's
+  line (so Ctrl+C, Ctrl+V duplicates a line). QScintilla's own Ctrl+D (duplicate) is replaced.
+- Files changed on disk by another program (e.g. an AI agent) are reloaded into their tab
+  (`QFileSystemWatcher` on the tabs' files + the sketch folder, set up with the sketch). Tab with
+  unsaved changes: the user is asked once. Only the changed part is replaced, as one undo step.
+  New files added to the folder do not open as tabs.
 - Go to Definition (F12, Edit menu): jumps to where the name under the caret is declared, in any
   tab (`src/SymbolFinder.*`). It reads the tabs' text when F12 is pressed: no language server, no
   background work. It knows `#define`, functions, variables, parameters, struct/class/enum names

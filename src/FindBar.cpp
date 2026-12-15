@@ -60,55 +60,62 @@ FindBar::FindBar(QWidget *parent)
 {
     setObjectName(QStringLiteral("findBar"));
     setAttribute(Qt::WA_StyledBackground);
+    // A small floating box like VS Code's: field + count + symbol buttons, replace row under it.
     auto *layout = new QGridLayout(this);
-    layout->setContentsMargins(8, 6, 8, 6);
-    layout->setHorizontalSpacing(6);
+    layout->setContentsMargins(6, 4, 6, 4);
+    layout->setHorizontalSpacing(3);
     layout->setVerticalSpacing(4);
 
     m_find = new QLineEdit;
     m_find->setPlaceholderText(tr("Find"));
-    m_find->setClearButtonEnabled(true);
     m_find->installEventFilter(this);
+    m_find->setMinimumWidth(60);
     m_status = new QLabel;
     m_status->setObjectName(QStringLiteral("manualStatus"));
-    m_status->setMinimumWidth(m_status->fontMetrics().horizontalAdvance(tr("999 of 999")) + 8);
-    auto *previous = makeButton(tr("Previous"), tr("Previous match (Shift+Enter, Shift+F3)"), "clearButton");
-    auto *next = makeButton(tr("Next"), tr("Next match (Enter, F3)"), "clearButton");
-    m_matchCase = makeButton(QStringLiteral("Aa"), tr("Match case"), "timestampButton");
+    m_status->setAlignment(Qt::AlignCenter);
+    m_status->setMinimumWidth(m_status->fontMetrics().horizontalAdvance(tr("No results")) + 6);
+    m_matchCase = makeButton(QStringLiteral("Aa"), tr("Match case"), "findButton");
     m_matchCase->setCheckable(true);
-    m_wholeWord = makeButton(tr("Word"), tr("Whole words only"), "timestampButton");
+    m_wholeWord = makeButton(QStringLiteral("[ab]"), tr("Whole words only"), "findButton");
     m_wholeWord->setCheckable(true);
-    auto *close = makeButton(QStringLiteral("✕"), tr("Close (Esc)"), "clearButton");
+    auto *previous = makeButton(QStringLiteral("↑"), tr("Previous match (Shift+Enter, Shift+F3)"), "findButton");
+    auto *next = makeButton(QStringLiteral("↓"), tr("Next match (Enter, F3)"), "findButton");
+    auto *close = makeButton(QStringLiteral("✕"), tr("Close (Esc)"), "findButton");
 
     auto *findButtons = new QHBoxLayout;
-    findButtons->setSpacing(6);
+    findButtons->setSpacing(2);
+    findButtons->addWidget(m_matchCase);
+    findButtons->addWidget(m_wholeWord);
     findButtons->addWidget(m_status);
     findButtons->addWidget(previous);
     findButtons->addWidget(next);
-    findButtons->addWidget(m_matchCase);
-    findButtons->addWidget(m_wholeWord);
-    findButtons->addStretch(1);
     findButtons->addWidget(close);
     layout->addWidget(m_find, 0, 0);
     layout->addLayout(findButtons, 0, 1);
 
     // Replace row: its own widget so it can be hidden as a whole.
     m_replace = new QLineEdit;
-    m_replace->setPlaceholderText(tr("Replace with"));
+    m_replace->setPlaceholderText(tr("Replace"));
     m_replace->installEventFilter(this);
-    auto *replaceOneButton = makeButton(tr("Replace"), tr("Replace this match and go to the next (Enter)"), "clearButton");
-    auto *replaceAllButton = makeButton(tr("Replace All"), tr("Replace every match in this file"), "clearButton");
+    m_replace->setMinimumWidth(60);
+    auto *replaceOneButton = makeButton(tr("Replace"), tr("Replace this match and go to the next (Enter)"), "findButton");
+    auto *replaceAllButton = makeButton(tr("Replace All"), tr("Replace every match in this file"), "findButton");
+    replaceOneButton->setProperty("labeled", true);   // a text button: give it a border
+    replaceAllButton->setProperty("labeled", true);
     m_replaceRow = new QWidget;
     auto *replaceButtons = new QHBoxLayout(m_replaceRow);
     replaceButtons->setContentsMargins(0, 0, 0, 0);
-    replaceButtons->setSpacing(6);
+    replaceButtons->setSpacing(2);
     replaceButtons->addWidget(replaceOneButton);
     replaceButtons->addWidget(replaceAllButton);
     replaceButtons->addStretch(1);
     layout->addWidget(m_replace, 1, 0);
     layout->addWidget(m_replaceRow, 1, 1);
-    layout->setColumnStretch(0, 2);
-    layout->setColumnStretch(1, 3);
+    layout->setColumnStretch(0, 1);
+
+    // Floats over the editor area (not in its layout): follow its size.
+    if (parent)
+        parent->installEventFilter(this);
 
     connect(m_find, &QLineEdit::textChanged, this, &FindBar::searchAsTyped);
     connect(m_matchCase, &QToolButton::toggled, this, &FindBar::searchAsTyped);
@@ -134,8 +141,15 @@ void FindBar::setTheme(Theme::Mode mode)
     const Theme::Colors c = Theme::colors(mode);
     // The app's stylesheet plus this bar's own background and top border.
     setStyleSheet(Theme::styleSheet(mode)
-                  + QStringLiteral("QWidget#findBar { background: %1; border-top: 1px solid %2; }")
-                        .arg(c.window.name(), c.border.name()));
+                  + QStringLiteral("QWidget#findBar { background: %1; border: 1px solid %2; border-top: none; }"
+                                   "QToolButton#findButton { background: transparent; color: %3; border: 1px solid transparent;"
+                                   " border-radius: 3px; padding: 1px 2px; min-width: 18px; }"
+                                   "QToolButton#findButton[labeled=\"true\"] { border-color: %2; padding: 1px 8px; }"
+                                   "QToolButton#findButton:hover { background: %4; }"
+                                   "QToolButton#findButton:checked { background: %4; border-color: %5; }")
+                        .arg(c.window.name(), c.border.name(), c.text.name(), c.hover.name(), c.primary.name()));
+    if (isVisible())
+        reposition();
 }
 
 void FindBar::open(bool withReplace)
@@ -148,6 +162,7 @@ void FindBar::open(bool withReplace)
             m_find->setText(selected);
     }
     show();
+    reposition();
     m_find->setFocus();
     m_find->selectAll();
     searchAsTyped();
@@ -364,8 +379,37 @@ void FindBar::showStatus(const QString &text, bool error)
     }
 }
 
+void FindBar::setAnchor(QWidget *above)
+{
+    m_above = above;
+    if (m_above)
+        m_above->installEventFilter(this);   // the tab bar's height can change (font, theme)
+    reposition();
+}
+
+// Top right of the parent (the editor area), just under the tab bar, left of the editor's
+// vertical scroll bar. A quarter of the window's width, but never narrower than its contents.
+void FindBar::reposition()
+{
+    QWidget *area = parentWidget();
+    if (!area)
+        return;
+    const int scrollBar = style()->pixelMetric(QStyle::PM_ScrollBarExtent) + 4;
+    const int room = area->width() - scrollBar - 4;
+    const int width = qMin(qMax(window()->width() / 4, minimumSizeHint().width()), room);
+    const int top = m_above ? m_above->mapTo(area, QPoint(0, m_above->height())).y() : 0;
+    setGeometry(area->width() - scrollBar - width, top, qMax(width, 0), sizeHint().height());
+    raise();
+}
+
 bool FindBar::eventFilter(QObject *watched, QEvent *event)
 {
+    if ((watched == parentWidget() || watched == m_above)
+        && (event->type() == QEvent::Resize || event->type() == QEvent::Move)) {
+        if (isVisible())
+            reposition();
+        return false;
+    }
     if (event->type() == QEvent::KeyPress) {
         auto *key = static_cast<QKeyEvent *>(event);
         if (key->key() == Qt::Key_Escape) {

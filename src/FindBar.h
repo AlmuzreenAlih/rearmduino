@@ -10,7 +10,7 @@ class QLineEdit;
 class QToolButton;
 class QsciScintilla;
 
-// Find / Replace bar shown under the editor (Edit > Find, Edit > Replace). Created on first use.
+// Find / Replace box floating at the top right of the editor (like VS Code) (Edit > Find, Edit > Replace). Created on first use.
 // It searches the editor's text itself instead of using QScintilla's findFirst(), so Next,
 // Previous, wrapping, the "3 of 12" count and Replace All all work from one list of matches.
 class FindBar : public QWidget
@@ -21,6 +21,7 @@ public:
     explicit FindBar(QWidget *parent = nullptr);
 
     void setEditor(QsciScintilla *editor);   // the current tab's editor
+    void setAnchor(QWidget *above);          // the box sits just under this widget (the tab bar)
     void setTheme(Theme::Mode mode);
 
     // Shows the bar (with the replace row or without), takes the editor's one-line selection as
@@ -52,10 +53,12 @@ private:
     void selectMatch(const QString &text, const Match &match);
     void selectionRange(const QString &text, int *start, int *end) const;
     void searchAsTyped();
+    void reposition();
     void showStatus(const QString &text, bool error = false);
     void showCount(int current, int total);
 
     QsciScintilla *m_editor = nullptr;
+    QWidget *m_above = nullptr;
     Theme::Mode m_mode = Theme::Mode::Dark;
     QLineEdit *m_find = nullptr;
     QLineEdit *m_replace = nullptr;
