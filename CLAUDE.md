@@ -221,4 +221,7 @@ for fills and borders there, never for text (poor contrast on white).
 - Keep the project in git. Make small, buildable steps.
 - After a change that could affect Linux, test on the Pi:
   push, then `ssh rpi "cd ~/<project> && git pull && cmake --build build"`.
+  The Pi's clone (`~/myide`) pulls from the bare repo `~/myide.git` on the Pi, which is the
+  Windows remote `pi` (`git push pi main`), not GitHub (`origin`). Commit first: uncommitted work
+  never reaches the Pi.
 - Ask before using `sudo`, deleting files, or installing anything on either machine.

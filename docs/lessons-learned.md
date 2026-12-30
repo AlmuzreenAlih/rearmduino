@@ -33,6 +33,10 @@ summaries. Meant as raw material for a future Claude skill.
 | Hook found no action named "Light" | Real text was "Light Theme" | Look actions up by objectName (`registerAction` ids), not text |
 | A stale test JSON opened a modal that blocked the test | Leftover file from an earlier run | Reset fixture files before each run |
 | "Did you actually test on the Pi?" | Early tests were Windows-only | Test on the Pi after Linux-relevant changes, and say clearly what was and wasn't tested |
+| Pi GUI test touched the wrong window: `xdotool search --pid P --name REARMduino` returned the user's already-running copy | `--name` matched across processes; the pid filter didn't narrow it | List `xdotool search --pid P` and pick by title (`<sketch> \| REARMduino`); never trust the first hit |
+| `xdotool windowactivate` failed on the Pi (`_NET_ACTIVE_WINDOW`), so `scrot -u` grabbed another window | The Pi's window manager doesn't support it | `windowraise` + `windowfocus --sync`, then `scrot -u`; check the screenshot shows the test sketch |
+| Isolating settings on the Pi without a hook | Linux QSettings lives in `~/.config/myide/myide.conf` | Launch with `XDG_CONFIG_HOME=/tmp/<scratch>`; no code hook needed |
+| Keys typed with xdotool go to whatever has focus on the Pi's real display (the one the user sees over VNC) | OS-level input, against the rule above | Only on the test copy's own focused window, briefly, and say so; prefer in-process hooks when the user may be using the Pi |
 | Method that worked: temporary hook in `main.cpp` inserted by a Python script, build in a scratch folder, restore `main.cpp` with `git checkout` right after, screenshots via `grab()`. Never commit hooks | | |
 
 ## 3. Qt 5.15 Widgets
@@ -40,6 +44,7 @@ summaries. Meant as raw material for a future Claude skill.
 | Problem | Cause | Rule |
 |---|---|---|
 | App-wide stylesheet cost ~75 ms at startup on the Pi | QSS restyles every widget | Apply QSS only to the widgets that need it (toolbar, menus, panels), never app-wide or to editors |
+| Every successful Upload also logged "Upload failed (exit code 0)" | A new `if` (save the compile time) was inserted between `if/else if` and the old `else`, so the `else` attached to the new `if` | Always brace `if/else` chains in result handlers; read the log after a real upload, not only after Verify |
 | Bottom tab labels clipped | QSS `font-weight` on `::tab` isn't counted in the tab size | Set a bold `QFont` (DemiBold) on the widget instead |
 | Focus ring stuck on a combo | Disabling the focused widget moved focus | `Qt::NoFocus` on toolbar combos plus a focus reset when re-enabling |
 | Mojibake (bullet character) in menus | MSVC read UTF-8 sources as ANSI | Compile with `/utf-8`; use `QChar(0x2022)` for special characters |
@@ -109,6 +114,11 @@ summaries. Meant as raw material for a future Claude skill.
   (plus 2a03, 1a86, 0403:6001); `udevadm control --reload-rules && udevadm trigger --subsystem-match=usb`;
   check with `udevadm test`. Needs sudo: ask first.
 - Startup benchmark: measure time to window visible with xdotool, comparing builds in git worktrees.
+- The Pi gets code from the bare repo `~/myide.git` (Windows remote `pi`), not GitHub. Uncommitted
+  Windows work never reaches it: commit, `git push pi main`, then pull and build on the Pi.
+- After a rebuild, a REARMduino already open on the Pi keeps running the old binary
+  (`/proc/<pid>/exe` shows `(deleted)`). Tell the user to restart it; don't kill it for them.
+- `ssh rpi` can time out when the Pi is off or off the network: report it, don't retry in a loop.
 - Offline installer (`linux/make-installer.sh`): ship the built app plus the Qt runtime `.deb` files
   rather than building on the new Pi (same OS and CPU; no compiler or `-dev` packages needed).
 - `set -o pipefail` + `cmd | grep -q`: grep quits at the first match, the writer gets SIGPIPE, and the
