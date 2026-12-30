@@ -119,6 +119,14 @@ summaries. Meant as raw material for a future Claude skill.
 - After a rebuild, a REARMduino already open on the Pi keeps running the old binary
   (`/proc/<pid>/exe` shows `(deleted)`). Tell the user to restart it; don't kill it for them.
 - `ssh rpi` can time out when the Pi is off or off the network: report it, don't retry in a loop.
+- Setting up a new Pi online (2026-12, second Pi): apt packages from CLAUDE.md, arduino-cli from its
+  GitHub release tarball into `~/.local/bin` (+ `/usr/local/bin` symlink), `core install arduino:avr`,
+  `git init --bare ~/myide.git` then `git symbolic-ref HEAD refs/heads/main` (a new bare repo points
+  HEAD at `master`, so the clone of a pushed `main` comes out empty), clone, build, USB rule, a
+  `.desktop` entry pointing at `~/myide/build/REARMduino`. First build: about 1 min 15 s on a Pi 4.
+- Adding the SSH key needs the Pi's password once, which Claude can't type: the user runs
+  `Get-Content ~\.ssh\id_ed25519_rpi.pub | ssh rpi@<ip> "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"`
+  in their own terminal.
 - Offline installer (`linux/make-installer.sh`): ship the built app plus the Qt runtime `.deb` files
   rather than building on the new Pi (same OS and CPU; no compiler or `-dev` packages needed).
 - `set -o pipefail` + `cmd | grep -q`: grep quits at the first match, the writer gets SIGPIPE, and the
