@@ -105,6 +105,13 @@ Startup speed is the top priority: the main window must appear almost instantly,
 - User: `rpi`, home: `/home/rpi`
 - arduino-cli **1.5.1** (Commit 01f3d4f2b, 2026-06-05)
   - real binary: `/home/rpi/.local/bin/arduino-cli`, symlinked to `/usr/local/bin/arduino-cli`
+- Cores: `arduino:avr` 1.8.8, `esp32:esp32` **3.3.13** (Windows has 3.3.0). ESP32 core **3.3.0 does
+  not work on Bullseye**: its esptool 5.0.0 ARM64 binary needs glibc 2.35 (Bullseye has 2.31) and
+  esptool 5.x from pip needs Python 3.10 (Bullseye has 3.9). Cores 3.3.1+ (esptool 5.1.0+) work.
+- Libraries in `~/Arduino/libraries`: RFID (Miguel Balboa, not in Library Manager), millisDelay 1.3,
+  Adafruit Fingerprint 2.1.4, copied from Windows' `OneDrive\Documents\Arduino\libraries`.
+- This is the second Pi (Tailscale `100.77.214.30`, 2026-12-30). The first one (`ssh rpi-old`) is
+  deployed and out of reach. `xdotool` and `scrot` are installed for GUI tests.
 - Qt 5.15 and QScintilla come from apt. Required packages:
   `build-essential cmake ninja-build git qtbase5-dev libqt5serialport5-dev libqscintilla2-qt5-dev libqt5svg5-dev`
   (check with `dpkg -s` before assuming they are installed; ask me before running `sudo apt install`)
