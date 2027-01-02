@@ -79,7 +79,7 @@ private:
     void checkExternalChanges();
     void setupToolbar();
     QWidget *createOutputPane();
-    void showBottomTab(int index);   // 0 Output, 1 Manual Control (hidden), 2 Serial Command Guide
+    void showBottomTab(int index);   // 0 Output, 1 Manual Control (hidden), 2 Serial Commands
     QString manualSend(const QByteArray &data, const QString &label);
 
     // Menus (MainWindowMenus.cpp)

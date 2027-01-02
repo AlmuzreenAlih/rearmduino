@@ -307,7 +307,7 @@ QWidget *MainWindow::createOutputPane()
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
 
-    // Tabs: Output | Manual Control (hidden) | Serial Command Guide (both created on first use).
+    // Tabs: Output | Manual Control (hidden) | Serial Commands (both created on first use).
     auto *header = new QWidget;
     header->setObjectName(QStringLiteral("outputHeaderRow"));
     header->setAttribute(Qt::WA_StyledBackground);
@@ -327,7 +327,7 @@ QWidget *MainWindow::createOutputPane()
     m_bottomTabs->addTab(tr("Manual Control"));
     m_bottomTabs->setTabToolTip(1, tr("Buttons that send to the serial port (saved in the sketch folder)"));
     m_bottomTabs->setTabVisible(1, kShowManualControl);
-    m_bottomTabs->addTab(tr("Serial Command Guide"));
+    m_bottomTabs->addTab(tr("Serial Commands"));
     m_bottomTabs->setTabToolTip(2, tr("The sketch's serial commands; click one to send it (saved in the sketch folder)"));
     headerLayout->addWidget(m_bottomTabs);
     headerLayout->addStretch(1);
@@ -383,7 +383,7 @@ void MainWindow::showBottomTab(int index)
     m_manual->setFocus();   // hotkeys active right away
 }
 
-// Manual Control and Serial Command Guide buttons: write to the toolbar's port through the Serial Monitor,
+// Manual Control and Serial Commands buttons: write to the toolbar's port through the Serial Monitor,
 // opening it if needed (so the board's replies are visible).
 QString MainWindow::manualSend(const QByteArray &data, const QString &label)
 {
@@ -418,7 +418,7 @@ QString MainWindow::manualSend(const QByteArray &data, const QString &label)
         appendLog(tr("Not sent (%1): %2").arg(label, error), Theme::LogKind::Error);
         return error;
     }
-    // With the Serial Command Guide showing, Output is hidden: put the line in the
+    // With the Serial Commands tab showing, Output is hidden: put the line in the
     // Serial Monitor instead, between the board's replies.
     if (m_bottomTabs->currentIndex() == 2)
         m_serial->showSent(QString::fromUtf8(data));

@@ -12,7 +12,7 @@ class QLabel;
 class QToolButton;
 class QVBoxLayout;
 
-// "Serial Command Guide" tab of the bottom pane: the sketch's serial commands,
+// "Serial Commands" tab of the bottom pane: the sketch's serial commands,
 // one row each: [command] (hotkey) - name. Clicking the command button, or
 // pressing its hotkey while this tab shows (and no text field has focus), sends it.
 // Stored per sketch in <sketch>/serial-commands.json.
